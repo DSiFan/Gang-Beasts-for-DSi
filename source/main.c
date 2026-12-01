@@ -1,65 +1,180 @@
-#include <nds.h>
+// SPDX-License-Identifier: CC0-1.0
+//
+// SPDX-FileContributor: Antonio Niño Díaz, 2008-2024
+//
+// This file is part of Nitro Engine
 
-static void vertex(const int p[3]) {
-    glVertex3v16(inttov16(p[0]), inttov16(p[1]), inttov16(p[2]));
+#include <NEMain.h>
+
+#include "robot_bin.h"
+#include "texture.h"
+
+typedef struct
+{
+    NE_Camera *Camera;
+    NE_Model *Model;
+} SceneData;
+
+void Draw3DScene(void *arg)
+{
+    SceneData *Scene = arg;
+
+    NE_CameraUse(Scene->Camera);
+    NE_ModelDraw(Scene->Model);
 }
 
-static void quad(const int a[3], const int b[3],
-                 const int c[3], const int d[3]) {
-    vertex(a); vertex(b); vertex(c);
-    vertex(a); vertex(c); vertex(d);
-}
+int main(int argc, char *argv[])
+{
+    SceneData Scene = {0};
 
-static void drawBox(int x1, int y1, int z1,
-                    int x2, int y2, int z2,
-                    u16 color) {
-    const int v000[3] = {x1, y1, z1};
-    const int v100[3] = {x2, y1, z1};
-    const int v110[3] = {x2, y2, z1};
-    const int v010[3] = {x1, y2, z1};
-    const int v001[3] = {x1, y1, z2};
-    const int v101[3] = {x2, y1, z2};
-    const int v111[3] = {x2, y2, z2};
-    const int v011[3] = {x1, y2, z2};
+    irqEnable(IRQ_HBLANK);
+    irqSet(IRQ_VBLANK, NE_VBLFunc);
+    irqSet(IRQ_HBLANK, NE_HBLFunc);
 
-    glColor(color);
-    glBegin(GL_TRIANGLES);
+    NE_Init3D();
 
-    quad(v000, v100, v110, v010); // front
-    quad(v101, v001, v011, v111); // back
-    quad(v001, v000, v010, v011); // left
-    quad(v100, v101, v111, v110); // right
-    quad(v010, v110, v111, v011); // top
-    quad(v001, v101, v100, v000); // bottom
+    NE_TextureSystemReset(0, 0, NE_VRAM_AB);
+    consoleDemoInit();
 
-    glEnd();
-}
+    Scene.Model = NE_ModelCreate(NE_Static);
+    Scene.Camera = NE_CameraCreate();
+    NE_Material *Material = NE_MaterialCreate();
 
-int main(void) {
-    videoSetMode(MODE_0_3D);
-    glInit();
+    NE_CameraSet(Scene.Camera,
+                 -8, 3, 0,
+                  0, 3, 0,
+                  0, 1, 0);
 
-    glMatrixMode(GL_PROJECTION);
-    glLoadIdentity();
-    gluPerspective(70, 256.0 / 192.0, 0.1, 100.0);
+    NE_ModelLoadStaticMesh(Scene.Model, robot_bin);
 
-    glMatrixMode(GL_MODELVIEW);
-    glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE);
+    NE_MaterialTexLoad(Material, NE_A1RGB5, 256, 256,
+                       NE_TEXGEN_TEXCOORD, textureBitmap);
+    NE_ModelSetMaterial(Scene.Model, Material);
 
-    while (1) {
-        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-        glLoadIdentity();
+    NE_LightSet(0, NE_White, -0.5, -0.5, -0.5);
 
-        // Head, body, arms, and legs. All shapes are original placeholders.
-        drawBox(-1,  2, -8,  1,  4, -6, RGB15(25, 20, 12)); // head
-        drawBox(-1,  0, -8,  1,  2, -6, RGB15(8, 18, 28));  // body
-        drawBox(-2,  0, -8, -1,  2, -6, RGB15(25, 20, 12)); // left arm
-        drawBox( 1,  0, -8,  2,  2, -6, RGB15(25, 20, 12)); // right arm
-        drawBox(-1, -2, -8,  0,  0, -6, RGB15(10, 10, 12)); // left leg
-        drawBox( 0, -2, -8,  1,  0, -6, RGB15(10, 10, 12)); // right leg
+    enum
+    {
+        HOLD_FRAMES = 12
+    };
 
-        glFlush(0);
-        swiWaitForVBlank();
+    unsigned leftHoldFrames = 0;
+    unsigned rightHoldFrames = 0;
+    unsigned jumpHoldFrames = 0;
+    unsigned leanHoldFrames = 0;
+
+    while (1)
+    {
+        NE_WaitForVBL(0);
+
+        scanKeys();
+
+        uint32_t held = keysHeld();
+        uint32_t pressed = keysDown();
+
+        unsigned leftPunch = 0;
+        unsigned rightPunch = 0;
+        unsigned jump = 0;
+        unsigned kick = 0;
+
+        // L: tap = left punch; hold = left grab
+        if (held & KEY_L)
+        {
+            leftHoldFrames++;
+        }
+        else
+        {
+            if (leftHoldFrames > 0 &&
+                leftHoldFrames < HOLD_FRAMES)
+            {
+                leftPunch = 1;
+            }
+
+            leftHoldFrames = 0;
+        }
+
+        // R: tap = right punch; hold = right grab
+        if (held & KEY_R)
+        {
+            rightHoldFrames++;
+        }
+        else
+        {
+            if (rightHoldFrames > 0 &&
+                rightHoldFrames < HOLD_FRAMES)
+            {
+                rightPunch = 1;
+            }
+
+            rightHoldFrames = 0;
+        }
+
+        // B: tap = jump; hold = sit
+        if (held & KEY_B)
+        {
+            jumpHoldFrames++;
+        }
+        else
+        {
+            if (jumpHoldFrames > 0 &&
+                jumpHoldFrames < HOLD_FRAMES)
+            {
+                jump = 1;
+            }
+
+            jumpHoldFrames = 0;
+        }
+
+        // Y: tap = kick; hold = lean forward
+        if (held & KEY_Y)
+        {
+            leanHoldFrames++;
+        }
+        else
+        {
+            if (leanHoldFrames > 0 &&
+                leanHoldFrames < HOLD_FRAMES)
+            {
+                kick = 1;
+            }
+
+            leanHoldFrames = 0;
+        }
+
+        // Temporary D-pad model rotation
+        if (held & KEY_UP)
+            NE_ModelRotate(Scene.Model, 0, 0, -2);
+        if (held & KEY_DOWN)
+            NE_ModelRotate(Scene.Model, 0, 0, 2);
+        if (held & KEY_RIGHT)
+            NE_ModelRotate(Scene.Model, 0, 2, 0);
+        if (held & KEY_LEFT)
+            NE_ModelRotate(Scene.Model, 0, -2, 0);
+
+        printf("\x1b[0;0H"
+               "L: %s\n"
+               "R: %s\n"
+               "B: %s\n"
+               "Y: %s\n"
+               "A: %s\n"
+               "X: %s\n"
+               "Pad: rotate model",
+               leftHoldFrames >= HOLD_FRAMES ?
+                   "GRAB LEFT" :
+                   leftPunch ? "LEFT PUNCH" : "READY",
+               rightHoldFrames >= HOLD_FRAMES ?
+                   "GRAB RIGHT" :
+                   rightPunch ? "RIGHT PUNCH" : "READY",
+               jumpHoldFrames >= HOLD_FRAMES ?
+                   "SIT" :
+                   jump ? "JUMP" : "READY",
+               leanHoldFrames >= HOLD_FRAMES ?
+                   "LEAN" :
+                   kick ? "KICK" : "READY",
+               pressed & KEY_A ? "HEADBUTT" : "READY",
+               pressed & KEY_X ? "LIFT" : "READY");
+
+        NE_ProcessArg(Draw3DScene, &Scene);
     }
 
     return 0;
