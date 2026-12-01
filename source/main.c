@@ -63,6 +63,9 @@ int main(int argc, char *argv[])
     unsigned jumpHoldFrames = 0;
     unsigned leanHoldFrames = 0;
 
+    float playerX = 0.0f;
+    float playerZ = 0.0f;
+
     while (1)
     {
         NE_WaitForVBL(0);
@@ -141,15 +144,26 @@ int main(int argc, char *argv[])
             leanHoldFrames = 0;
         }
 
-        // Temporary D-pad model rotation
+        // Move the player around a small test arena.
+        const float moveSpeed = 0.1f;
+        const float arenaLimit = 4.0f;
+
         if (held & KEY_UP)
-            NE_ModelRotate(Scene.Model, 0, 0, -2);
+            playerX += moveSpeed;
         if (held & KEY_DOWN)
-            NE_ModelRotate(Scene.Model, 0, 0, 2);
+            playerX -= moveSpeed;
         if (held & KEY_RIGHT)
-            NE_ModelRotate(Scene.Model, 0, 2, 0);
+            playerZ += moveSpeed;
         if (held & KEY_LEFT)
-            NE_ModelRotate(Scene.Model, 0, -2, 0);
+            playerZ -= moveSpeed;
+
+        // Keep the player inside the test arena.
+        if (playerX > arenaLimit) playerX = arenaLimit;
+        if (playerX < -arenaLimit) playerX = -arenaLimit;
+        if (playerZ > arenaLimit) playerZ = arenaLimit;
+        if (playerZ < -arenaLimit) playerZ = -arenaLimit;
+
+        NE_ModelSetCoord(Scene.Model, playerX, 0.0f, playerZ);
 
         printf("\x1b[0;0H"
                "L: %s\n"
@@ -158,7 +172,7 @@ int main(int argc, char *argv[])
                "Y: %s\n"
                "A: %s\n"
                "X: %s\n"
-               "Pad: rotate model",
+               "Pad: move",
                leftHoldFrames >= HOLD_FRAMES ?
                    "GRAB LEFT" :
                    leftPunch ? "LEFT PUNCH" : "READY",
