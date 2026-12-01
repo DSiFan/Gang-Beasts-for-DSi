@@ -80,11 +80,11 @@ int main(int argc, char *argv[])
     unsigned leanHoldFrames = 0;
 
     float playerX = 0.0f;
-    float playerY = 0.0f;
+    float playerY = -1.0f;
     float playerZ = 0.0f;
     float playerVelocityY = 0.0f;
 
-    const float floorHeight = 0.0f;
+    const float floorHeight = -1.0f;
 
     while (1)
     {
