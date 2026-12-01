@@ -80,7 +80,11 @@ int main(int argc, char *argv[])
     unsigned leanHoldFrames = 0;
 
     float playerX = 0.0f;
+    float playerY = 0.0f;
     float playerZ = 0.0f;
+    float playerVelocityY = 0.0f;
+
+    const float floorHeight = 0.0f;
 
     while (1)
     {
@@ -179,7 +183,20 @@ int main(int argc, char *argv[])
         if (playerZ > arenaLimit) playerZ = arenaLimit;
         if (playerZ < -arenaLimit) playerZ = -arenaLimit;
 
-        NE_ModelSetCoord(Scene.Model, playerX, 0.0f, playerZ);
+        // Apply one jump impulse, then gravity and floor collision.
+        if (jump && playerY <= floorHeight)
+            playerVelocityY = 0.25f;
+
+        playerVelocityY -= 0.012f;
+        playerY += playerVelocityY;
+
+        if (playerY < floorHeight)
+        {
+            playerY = floorHeight;
+            playerVelocityY = 0.0f;
+        }
+
+        NE_ModelSetCoord(Scene.Model, playerX, playerY, playerZ);
 
         printf("\x1b[0;0H"
                "L: %s\n"
