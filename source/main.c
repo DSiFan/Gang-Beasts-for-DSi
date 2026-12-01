@@ -108,7 +108,7 @@ static void DrawFloor(void)
     if (currentLevel == LEVEL_INCINERATOR)
         DrawQuad(1.5f, -4.7f, FLOOR_EDGE, 4.7f, NE_Red);
     else if (IsWaterLevel(currentLevel))
-        DrawQuad(1.5f, -4.7f, FLOOR_EDGE, 4.7f, NE_Cyan);
+        DrawQuad(1.5f, -4.7f, FLOOR_EDGE, 4.7f, RGB15(0, 31, 31));
 }
 
 static void Draw3DScene(void *arg)
@@ -469,12 +469,6 @@ int main(int argc, char *argv[])
                 {
                     player.sinkDepth -= 0.025f;
                     if (player.sinkDepth < 0.0f) player.sinkDepth = 0.0f;
-                }
-
-                if (held & KEY_B)
-                {
-                    // Jump is a short tap. The hold state is reserved for climbing.
-                    // Actual tap detection will be stronger once the input state is split.
                 }
 
                 player.velocityY -= 0.012f;
