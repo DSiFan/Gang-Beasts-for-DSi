@@ -15,11 +15,27 @@ typedef struct
     NE_Model *Model;
 } SceneData;
 
+void DrawFloor(void)
+{
+    NE_PolyFormat(31, 0, NE_LIGHT_0, NE_CULL_NONE, 0);
+    NE_PolyNormal(0, -1, 0);
+    NE_PolyBegin(GL_QUAD);
+
+        NE_PolyColor(NE_Blue);
+        NE_PolyVertex(-5, -1, -5);
+        NE_PolyVertex(-5, -1, 5);
+        NE_PolyVertex(5, -1, 5);
+        NE_PolyVertex(5, -1, -5);
+
+    NE_PolyEnd();
+}
+
 void Draw3DScene(void *arg)
 {
     SceneData *Scene = arg;
 
     NE_CameraUse(Scene->Camera);
+    DrawFloor();
     NE_ModelDraw(Scene->Model);
 }
 
